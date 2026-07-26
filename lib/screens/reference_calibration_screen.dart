@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'dart:ui' as ui;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Flow;
 import '../main.dart';
 import '../models/measurement_data.dart';
 import '../services/geometry_engine.dart';

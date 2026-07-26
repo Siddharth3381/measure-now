@@ -1,6 +1,7 @@
-import 'dart:io';
 import 'dart:ui' as ui;
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart' hide Flow;
+import 'package:camera/camera.dart'; // XFile support ke liye
 import '../main.dart';
 import '../models/measurement_data.dart';
 import '../services/geometry_engine.dart';
@@ -33,8 +34,6 @@ const _markerMeta = {
 };
 
 class _CalibrationScreenState extends State<CalibrationScreen> {
-  // Marker positions in DISPLAYED-WIDGET coordinates. Converted to
-  // original photo pixel coordinates only when saving to the session.
   final Map<_MarkerKey, Offset> _markers = {};
   _MarkerKey? _selected;
   Size? _naturalImageSize;
@@ -50,19 +49,25 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
   }
 
   Future<void> _loadNaturalImageSize() async {
-    final bytes = await File(widget.session.photoPath!).readAsBytes();
-    final codec = await ui.instantiateImageCodec(bytes);
-    final frame = await codec.getNextFrame();
-    setState(() {
-      _naturalImageSize =
-          Size(frame.image.width.toDouble(), frame.image.height.toDouble());
-    });
+    try {
+      // Web safe bytes fetch using XFile
+      final xFile = XFile(widget.session.photoPath!);
+      final bytes = await xFile.readAsBytes();
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      if (mounted) {
+        setState(() {
+          _naturalImageSize =
+              Size(frame.image.width.toDouble(), frame.image.height.toDouble());
+        });
+      }
+    } catch (e) {
+      debugPrint("Error loading image dimensions: $e");
+    }
   }
 
-  // --- Coordinate conversion between displayed widget space and the
-  // original photo's pixel space (needed because the image is scaled
-  // to fit the screen, but GeometryEngine must work in true pixels). ---
   Offset _toPhotoPixels(Offset displayed) {
+    if (_naturalImageSize == null || _displaySize.isEmpty) return displayed;
     final sx = _naturalImageSize!.width / _displaySize.width;
     final sy = _naturalImageSize!.height / _displaySize.height;
     return Offset(displayed.dx * sx, displayed.dy * sy);
@@ -122,9 +127,6 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
     s.photoHeightPx = _naturalImageSize!.height;
   }
 
-  /// Seeds unset markers at reasonable default positions so the user is
-  /// mostly nudging pins into place rather than placing all 6 from
-  /// scratch on an empty photo.
   void _seedDefaultsIfEmpty() {
     if (_markers.isNotEmpty) return;
     final w = _displaySize.width, h = _displaySize.height;
@@ -145,7 +147,7 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final photoFile = File(widget.session.photoPath!);
+    final photoPath = widget.session.photoPath ?? '';
 
     return Scaffold(
       appBar: AppBar(
@@ -171,7 +173,13 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                 return Stack(
                   children: [
                     Positioned.fill(
-                      child: Image.file(photoFile, fit: BoxFit.contain),
+                      // Web safe Image loading
+                      child: Image.network(
+                        photoPath,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const Center(child: Icon(Icons.broken_image, size: 48, color: Colors.white38)),
+                      ),
                     ),
                     for (final key in _MarkerKey.values)
                       if (_markers.containsKey(key))
@@ -183,12 +191,6 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
                           onTapSelect: () => setState(() => _selected = key),
                           onDragUpdate: (pos) => _placeOrMove(key, pos),
                         ),
-                    if (_selected != null && _markers[_selected!] != null)
-                      MagnifierLoupe(
-                        imageFile: photoFile,
-                        focalPoint: _markers[_selected!]!,
-                        displaySize: _displaySize,
-                      ),
                   ],
                 );
               },

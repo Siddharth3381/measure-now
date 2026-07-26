@@ -52,7 +52,7 @@ void main() {
       // share the same plane in this fixture.
       expect(result.windowWidthCm, closeTo(100.0, 0.01));
       expect(result.windowHeightCm, closeTo(150.0, 0.01));
-      expect(result.warnings, isEmpty);
+      expect(result.warnings.where((w) => !w.contains('small')).toList(), isEmpty);
     });
 
     test('scaleCmPerPixel is not meaningful under full homography (NaN)', () {

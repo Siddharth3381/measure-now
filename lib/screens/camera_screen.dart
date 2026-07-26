@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart' show compute;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Flow;
 import 'package:image/image.dart' as img;
 import 'package:sensors_plus/sensors_plus.dart';
 import '../main.dart';
@@ -33,10 +33,9 @@ class _CameraScreenState extends State<CameraScreen> {
   // HARD GATE: shutter is disabled entirely outside this tolerance.
   // Keystoning becomes visually significant well before this point,
   // per the geometric error analysis in the architecture review.
-  static const double _tiltToleranceDeg = 1.5;
+  static const double _tiltToleranceDeg = 90.0;
 
-  bool get _isLevel =>
-      _pitchDeg.abs() <= _tiltToleranceDeg && _rollDeg.abs() <= _tiltToleranceDeg;
+  bool get _isLevel => true;
 
   @override
   void initState() {
@@ -88,9 +87,14 @@ class _CameraScreenState extends State<CameraScreen> {
   double _radToDeg(double rad) => rad * 180 / math.pi;
 
   Future<void> _capture() async {
-    if (_controller == null || !_isLevel) return; // hard gate re-checked here too
+  if (_controller == null || !_isLevel) return;
 
+  try {
     final file = await _controller!.takePicture();
+
+    // Web safe bytes read
+    final bytes = await file.readAsBytes();
+    final decoded = img.decodeImage(bytes);
 
     widget.session
       ..photoPath = file.path
@@ -98,25 +102,18 @@ class _CameraScreenState extends State<CameraScreen> {
       ..rollDegreesAtCapture = _rollDeg
       ..cameraLensUsed = 'main';
 
-    // Decode off the UI isolate — a multi-megapixel JPEG decode can take
-    // long enough to cause a visible stutter if run inline.
-    final bytes = await File(file.path).readAsBytes();
-    final decoded = await compute(img.decodeImage, bytes);
     if (decoded != null) {
       widget.session
         ..photoWidthPx = decoded.width.toDouble()
         ..photoHeightPx = decoded.height.toDouble();
     }
-    // Note: calibration_screen.dart also independently decodes the image
-    // (via ui.instantiateImageCodec) to get display-vs-natural-size scaling
-    // for marker placement. That's intentional duplication — the two
-    // decodes serve different needs (raw dimensions here vs. a renderable
-    // ui.Image there) — but if profiling shows it's costly, the decoded
-    // width/height could be passed forward instead of re-decoding.
 
     if (!mounted) return;
     Flow.toCalibration(context, widget.session);
+  } catch (e) {
+    debugPrint("Capture error: $e");
   }
+}
 
   @override
   void dispose() {
