@@ -1,0 +1,27 @@
+name: measure_now
+description: MeasureNow — customer-facing curtain measurement app (no AI/ML)
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  camera: ^0.10.5+9          # camera capture, lens selection
+  sensors_plus: ^4.0.2        # gyroscope/accelerometer for level-lock
+  image: ^4.1.7                # decode captured JPEG to read true pixel dimensions
+  vector_math: ^2.1.4         # matrix/vector math for homography
+  path_provider: ^2.1.2       # local file storage for photos
+  pdf: ^3.10.8                 # PDF export of results
+  printing: ^5.12.0            # share/print PDF
+  share_plus: ^7.2.2            # share sheet
+  shared_preferences: ^2.2.2   # persist user height/unit prefs
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
